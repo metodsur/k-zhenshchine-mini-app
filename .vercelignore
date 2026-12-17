@@ -1,3 +1,5 @@
-# This Vercel project is only a redirect layer to the Timeweb-hosted app.
-# The API handlers are deployed and run on Timeweb, not Vercel.
-api
+# Docker / Timeweb-only files not needed on Vercel serverless
+server.js
+Dockerfile
+dump.rdb
+tests
