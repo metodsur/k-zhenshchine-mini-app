@@ -7,6 +7,7 @@ function setupEnv(extra = {}) {
     TELEGRAM_WEBHOOK_SECRET: 'test-webhook-secret',
     TELEGRAM_CHANNEL_ID: '@test_channel',
     TELEGRAM_CHANNEL_URL: 'https://t.me/test_channel',
+    TEXT_PUBLICATIONS_PAUSED: 'false',
     APP_BASE_URL: 'https://app.example.test',
     KV_REST_API_URL: 'https://redis.example.test',
     KV_REST_API_TOKEN: 'test-redis-token',
