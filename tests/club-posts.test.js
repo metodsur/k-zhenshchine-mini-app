@@ -5,10 +5,31 @@ const { setupEnv, createWorld, call } = require('./helpers/fake-world');
 setupEnv({ TELEGRAM_CLUB_CHAT_ID: '-1004375885816', TELEGRAM_REMINDER_SECRET: 'rem-secret', QSTASH_TOKEN: 'q' });
 const posts = require('../lib/club-posts');
 const webhook = require('../api/telegram/webhook');
+const reminder = require('../api/telegram/reminder');
 
 const CLUB = { id: -1004375885816, type: 'supergroup' };
 const at = (date, time) => Date.parse(`${date}T${time}:00+03:00`);
 const toClub = (world) => world.sent('sendMessage').filter((m) => String(m.chat_id) === '-1004375885816');
+
+test('pause blocks club QStash posts, catch-up, new slots, and the welcome pin', async () => {
+  const oldPause = process.env.TEXT_PUBLICATIONS_PAUSED;
+  process.env.TEXT_PUBLICATIONS_PAUSED = 'true';
+  try {
+    const world = createWorld();
+    const date = '2026-12-17';
+    assert.deepEqual(await posts.schedule(at(date, '09:00')), []);
+    assert.deepEqual(await posts.publish(date, '10:00', at(date, '18:00')), { skipped: 'paused' });
+    assert.deepEqual(await posts.catchUp(at(date, '18:00')), { skipped: 'paused' });
+    const queued = await call(reminder, { method: 'POST', headers: { 'x-reminder-secret': 'rem-secret' }, body: { kind: 'club_post', date, slot: '10:00' } });
+    assert.equal(queued.status, 200);
+    assert.deepEqual(queued.body.result, { skipped: 'paused' });
+    assert.equal(world.qstash.length, 0);
+    assert.equal(toClub(world).length, 0);
+    assert.equal(world.sent('pinChatMessage').length, 0);
+  } finally {
+    process.env.TEXT_PUBLICATIONS_PAUSED = oldPause;
+  }
+});
 
 test('the plan: ritual at 10:00 and «Волшебство дня» at 20:00; networking every 2nd Thursday from 05.11', async () => {
   createWorld();
