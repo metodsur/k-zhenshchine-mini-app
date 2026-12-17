@@ -6,10 +6,40 @@ setupEnv({ QSTASH_TOKEN: 'q', TELEGRAM_REMINDER_SECRET: 'rs' });
 const posts = require('../lib/channel-posts');
 const collections = require('../lib/os-collections');
 const webhook = require('../api/telegram/webhook');
+const reminder = require('../api/telegram/reminder');
 
 // Moscow time → timestamp.
 const msk = (date, time) => Date.parse(`${date}T${time}:00+03:00`);
 const toChannel = (world) => world.sent('sendMessage').filter((m) => m.chat_id === '@test_channel');
+
+test('pause blocks free-channel QStash posts, catch-up, and VK mirror while unrelated delayed ping still works', async () => {
+  const oldPause = process.env.TEXT_PUBLICATIONS_PAUSED;
+  const oldVkGroup = process.env.VK_GROUP_ID;
+  const oldVkToken = process.env.VK_GROUP_TOKEN;
+  process.env.TEXT_PUBLICATIONS_PAUSED = 'true';
+  process.env.VK_GROUP_ID = '12345';
+  process.env.VK_GROUP_TOKEN = 'test-vk-token';
+  try {
+    const world = createWorld();
+    const date = '2026-12-17';
+    assert.deepEqual(await posts.schedule(msk(date, '09:00')), []);
+    assert.deepEqual(await posts.publish(date, '10:00', msk(date, '18:00')), { skipped: 'paused' });
+    assert.deepEqual(await posts.catchUp(msk(date, '18:00')), { skipped: 'paused' });
+    const queued = await call(reminder, { method: 'POST', headers: { 'x-reminder-secret': 'rs' }, body: { kind: 'channel_post', date, slot: '10:00' } });
+    assert.equal(queued.status, 200);
+    assert.deepEqual(queued.body.result, { skipped: 'paused' });
+    const ping = await call(reminder, { method: 'POST', headers: { 'x-reminder-secret': 'rs' }, body: { kind: 'ping', chatId: 900 } });
+    assert.equal(ping.status, 200);
+    assert.equal(world.qstash.length, 0);
+    assert.equal(toChannel(world).length, 0);
+    assert.equal(world.vk.length, 0);
+    assert.equal(world.sent('sendMessage').filter((m) => m.chat_id === 900).length, 1);
+  } finally {
+    process.env.TEXT_PUBLICATIONS_PAUSED = oldPause;
+    if (oldVkGroup === undefined) delete process.env.VK_GROUP_ID; else process.env.VK_GROUP_ID = oldVkGroup;
+    if (oldVkToken === undefined) delete process.env.VK_GROUP_TOKEN; else process.env.VK_GROUP_TOKEN = oldVkToken;
+  }
+});
 
 test('launch day: three posts at their time, the first one pinned, the counter filled in, each once', async () => {
   const world = createWorld();
