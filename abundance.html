@@ -49,10 +49,11 @@
   function vkEmbed(url) {
     var u = String(url || "").trim();
     if (!u) return null;
-    if (/^https:\/\/(vk\.com|vkvideo\.ru)\/video_ext\.php\?/.test(u) || /^https:\/\/kinescope\.io\/embed\//.test(u)) return u;
+    if (/^https:\/\/(vk\.com|vkvideo\.ru)\/video_ext\.php\?/.test(u) || /^https:\/\/kinescope\.io\/embed\//.test(u) || /^https:\/\/\S+\.(mp4|webm|m4v|mov)(\?\S*)?$/i.test(u) || /^https:\/\/[^/\s]+\.r2\.dev\/\S+$/i.test(u)) return u;
     var m = /(?:video|clip)(-?\d+)_(\d+)/.exec(u);
     return m ? "https://vkvideo.ru/video_ext.php?oid=" + m[1] + "&id=" + m[2] + "&hd=2" : null;
   }
+  function isDirectVideo(u) { return /\.(mp4|webm|m4v|mov)(\?|$)/i.test(u) || /\.r2\.dev\//i.test(u); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function draw(links) {
     var box = document.getElementById("lessons"), contents = document.getElementById("contents");
@@ -65,10 +66,19 @@
       var head = el("div", "lesson-head"); head.appendChild(el("b", null, num)); head.appendChild(el("h2", null, title)); sec.appendChild(head);
       var src = vkEmbed(links["abundance_video_" + item[0]]);
       if (src) {
-        var frame = el("div", "video-frame"), f = document.createElement("iframe");
-        f.src = src; f.title = title; f.loading = "lazy"; f.setAttribute("frameborder", "0"); f.setAttribute("allowfullscreen", "");
-        f.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock");
-        frame.appendChild(f); sec.appendChild(frame);
+        var frame = el("div", "video-frame");
+        if (isDirectVideo(src)) {
+          var v = document.createElement("video");
+          v.src = src; v.controls = true; v.playsInline = true; v.preload = "metadata";
+          v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;background:#000";
+          frame.appendChild(v);
+        } else {
+          var f = document.createElement("iframe");
+          f.src = src; f.title = title; f.loading = "lazy"; f.setAttribute("frameborder", "0"); f.setAttribute("allowfullscreen", "");
+          f.setAttribute("allow", "autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock");
+          frame.appendChild(f);
+        }
+        sec.appendChild(frame);
       } else {
         var soon = el("div", "video-soon"); soon.innerHTML = "<div><span>🎬</span>Видео скоро появится</div>"; sec.appendChild(soon);
       }
